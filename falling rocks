@@ -1,0 +1,157 @@
+import pygame
+import random
+
+pygame.init()
+
+WIDTH, HEIGHT = 500, 600
+win = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Dodge the Rocks")
+
+clock = pygame.time.Clock()
+
+# player char specs
+player_w = 40
+player_h = 20
+player_x = WIDTH // 2 - player_w // 2
+player_y = HEIGHT - 60
+player_speed = 6
+
+# rock stuff
+rocks = []
+rock_size = 30
+rock_speed = 4
+spawn_timer = 0
+spawn_rate = 40  # lower = quicker spawn of rocks
+
+# difficulty
+difficulty_level = 1
+next_threshold = 500  # score needed for each higher difficulty
+
+score = 0
+level = 1
+level_goal = 1000
+level_complete = False
+running = True
+
+
+def spawn_rock():
+    x = random.randint(0, WIDTH - rock_size)
+    y = -rock_size
+    rocks.append([x, y])
+
+
+# telling it what to do for next level
+def reset_for_next_level():
+    global rocks, rock_speed, spawn_rate, score, level_goal, level
+
+    rocks = []
+    rock_speed += 1
+    spawn_rate = max(10, spawn_rate - 5)
+    level += 1
+    level_goal += 1000
+    score = 0
+
+
+# -------------------------
+# MAIN GAME LOOP
+# -------------------------
+while running:
+    clock.tick(100)
+    spawn_timer += 1
+
+    # LEVEL COMPLETE CHECK
+    if score >= level_goal:
+        level_complete = True
+
+    # LEVEL COMPLETE SCREEN
+    if level_complete:
+        win.fill((0, 0, 0))
+        font_big = pygame.font.SysFont("Arial", 48)
+        font_small = pygame.font.SysFont("Arial", 32)
+
+        msg = font_big.render(f"LEVEL {level} COMPLETE!", True, (255, 255, 0))
+        next_msg = font_small.render("Get ready for the next level...", True, (255, 255, 255))
+
+        win.blit(msg, (WIDTH//2 - msg.get_width()//2, HEIGHT//2 - 60))
+        win.blit(next_msg, (WIDTH//2 - next_msg.get_width()//2, HEIGHT//2 + 10))
+
+        pygame.display.update()
+        pygame.time.wait(2500)
+
+        reset_for_next_level()
+        level_complete = False
+        continue
+
+    # difficulty increasing
+    if score >= next_threshold:
+        difficulty_level += 1
+        rock_speed += 0.4
+        spawn_rate = max(8, spawn_rate - 3)
+        next_threshold += 500
+
+    # spawning rocks
+    if spawn_timer > spawn_rate:
+        spawn_rock()
+        spawn_timer = 0
+
+    # events
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+    # moving
+    keys = pygame.key.get_pressed()
+    if keys[pygame.K_LEFT] and player_x > 0:
+        player_x -= player_speed
+    if keys[pygame.K_RIGHT] and player_x < WIDTH - player_w:
+        player_x += player_speed
+
+    # rock move
+    for rock in rocks:
+        rock[1] += rock_speed
+
+    # remove gone rocks
+    rocks = [r for r in rocks if r[1] < HEIGHT]
+
+    # collisions
+    player_rect = pygame.Rect(player_x, player_y, player_w, player_h)
+    for rock in rocks:
+        rock_rect = pygame.Rect(rock[0], rock[1], rock_size, rock_size)
+        if player_rect.colliderect(rock_rect):
+            running = False
+
+    score += 1
+
+    # drawing
+    win.fill((20, 20, 20))
+
+    pygame.draw.rect(win, (0, 200, 255), player_rect)
+
+    for rock in rocks:
+        pygame.draw.rect(win, (200, 50, 50), (rock[0], rock[1], rock_size, rock_size))
+
+    # score + level counter
+    font = pygame.font.SysFont("Arial", 24)
+    text = font.render(f"Score: {score}", True, (255, 255, 255))
+    diff_text = font.render(f"Level: {difficulty_level}", True, (255, 255, 0))
+    win.blit(text, (10, 10))
+    win.blit(diff_text, (10, 40))
+
+    pygame.display.update()
+
+
+# GAME OVER SCREEN
+win.fill((0, 0, 0))
+font_big = pygame.font.SysFont("Arial", 48)
+font_small = pygame.font.SysFont("Arial", 32)
+
+msg = font_big.render("GAME OVER", True, (255, 255, 255))
+score_msg = font_small.render(f"Final Score: {score}", True, (255, 255, 0))
+
+win.blit(msg, (WIDTH//2 - msg.get_width()//2, HEIGHT//2 - msg.get_height()//2 - 40))
+win.blit(score_msg, (WIDTH//2 - score_msg.get_width()//2, HEIGHT//2 - score_msg.get_height()//2 + 40))
+
+pygame.display.update()
+pygame.time.wait(3000)
+
+pygame.quit()
